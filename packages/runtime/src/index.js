@@ -61,6 +61,7 @@ export function useState(initialValue) {
 
 export function useEffect(effect, deps) {
   const { component, index } = getHook();
+  const root = currentRoot;
   const previous = component.hooks[index];
 
   const changed =
@@ -80,10 +81,54 @@ export function useEffect(effect, deps) {
 
     component.hooks[index] = hook;
 
-    currentRoot.effects.push(() => {
-      hook.cleanup?.();
-      hook.cleanup = effect();
+    let effects = root.effects.get(component);
+
+    if (!effects) {
+      effects = [];
+      root.effects.set(component, effects);
+    }
+
+    effects.push(() => {
+      if (!root.isMounted()) return;
+
+      const previousCleanup = hook.cleanup;
+      hook.cleanup = undefined;
+      previousCleanup?.();
+
+      if (!root.isMounted()) return;
+
+      const nextCleanup = effect();
+
+      if (root.isMounted()) {
+        hook.cleanup = nextCleanup;
+      } else {
+        nextCleanup?.();
+      }
     });
+  }
+}
+
+function flushEffects(instance, root) {
+  if (!instance || !root.isMounted()) return;
+
+  if (instance.kind === "component") {
+    const component = root.components.get(instance.path);
+
+    for (const effect of root.effects.get(component) || []) {
+      if (!root.isMounted()) return;
+      effect();
+    }
+
+    flushEffects(instance.child, root);
+    return;
+  }
+
+  if (instance.kind === "element" || instance.kind === "fragment") {
+    for (const child of instance.children || []) {
+      flushEffects(child, root);
+
+      if (!root.isMounted()) return;
+    }
   }
 }
 
@@ -620,8 +665,12 @@ export function createRoot(container) {
 
   const root = {
     components: new Map(),
-    effects: [],
+    effects: new Map(),
     used: new Set(),
+
+    isMounted() {
+      return mounted;
+    },
 
     schedule() {
       if (pending || !mounted) return;
@@ -644,7 +693,7 @@ export function createRoot(container) {
     const previousRoot = currentRoot;
     currentRoot = root;
 
-    root.effects = [];
+    root.effects = new Map();
     root.used = new Set();
 
     try {
@@ -664,9 +713,7 @@ export function createRoot(container) {
         }
       }
 
-      for (const effect of root.effects) {
-        effect();
-      }
+      flushEffects(instance, root);
     } finally {
       currentRoot = previousRoot;
     }
@@ -686,6 +733,7 @@ export function createRoot(container) {
       if (!mounted) return;
 
       mounted = false;
+      root.effects.clear();
 
       for (const component of root.components.values()) {
         cleanup(component);

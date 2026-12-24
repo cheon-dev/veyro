@@ -418,4 +418,165 @@ describe("VEYRO Runtime", () => {
     }).toThrow('VEYRO: Duplicate key "same".');
   });
 
+  it("cleans up nested components when their parent is removed", async () => {
+    const parentEffect = vi.fn();
+    const parentCleanup = vi.fn();
+    const childEffect = vi.fn();
+    const childCleanup = vi.fn();
+
+    function Child() {
+      useEffect(() => {
+        childEffect();
+
+        return childCleanup;
+      }, []);
+
+      return h("span", null, "Child");
+    }
+
+    function Parent() {
+      useEffect(() => {
+        parentEffect();
+
+        return parentCleanup;
+      }, []);
+
+      return h("div", null, h(Child, null));
+    }
+
+    function App() {
+      const [visible, setVisible] = useState(true);
+
+      return h("main", null,
+        h("button", {
+          onClick: () => setVisible(false)
+        }, "Remove"),
+
+        visible ? h(Parent, null) : null
+      );
+    }
+
+    mount(App);
+
+    expect(parentEffect).toHaveBeenCalledTimes(1);
+    expect(childEffect).toHaveBeenCalledTimes(1);
+
+    container.querySelector("button").click();
+    await Promise.resolve();
+
+    expect(parentCleanup).toHaveBeenCalledTimes(1);
+    expect(childCleanup).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("span")).toBeNull();
+  });
+
+  it("cleans up the old component when replaced by another component", async () => {
+    const firstEffect = vi.fn();
+    const firstCleanup = vi.fn();
+    const secondEffect = vi.fn();
+
+    function FirstComponent() {
+      useEffect(() => {
+        firstEffect();
+
+        return firstCleanup;
+      }, []);
+
+      return h("p", null, "First");
+    }
+
+    function SecondComponent() {
+      useEffect(() => {
+        secondEffect();
+      }, []);
+
+      return h("p", null, "Second");
+    }
+
+    function App() {
+      const [showFirst, setShowFirst] = useState(true);
+
+      return h("main", null,
+        h("button", {
+          onClick: () => setShowFirst(false)
+        }, "Replace"),
+
+        showFirst
+          ? h(FirstComponent, null)
+          : h(SecondComponent, null)
+      );
+    }
+
+    mount(App);
+
+    expect(firstEffect).toHaveBeenCalledTimes(1);
+
+    container.querySelector("button").click();
+    await Promise.resolve();
+
+    expect(firstCleanup).toHaveBeenCalledTimes(1);
+    expect(secondEffect).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("p").textContent).toBe("Second");
+  });
+
+  it("does not update the DOM when state is changed after unmounting", async () => {
+    let updateCount;
+
+    function App() {
+      const [count, setCount] = useState(0);
+
+      updateCount = setCount;
+
+      return h("p", null, `Count: ${count}`);
+    }
+
+    mount(App);
+
+    expect(container.textContent).toBe("Count: 0");
+
+    root.unmount();
+    root = undefined;
+
+    updateCount(10);
+
+    await Promise.resolve();
+
+    expect(container.childNodes.length).toBe(0);
+  });
+
+  it("stops pending effects and cleans up when unmounted during effect execution", () => {
+    const firstCleanup = vi.fn();
+    const secondEffect = vi.fn();
+
+    function FirstComponent() {
+      useEffect(() => {
+        root.unmount();
+
+        return firstCleanup;
+      }, []);
+
+      return h("p", null, "First");
+    }
+
+    function SecondComponent() {
+      useEffect(() => {
+        secondEffect();
+      }, []);
+
+      return h("p", null, "Second");
+    }
+
+    function App() {
+      return h("main", null,
+        h(FirstComponent, null),
+        h(SecondComponent, null)
+      );
+    }
+
+    mount(App);
+
+    expect(secondEffect).not.toHaveBeenCalled();
+    expect(firstCleanup).toHaveBeenCalledTimes(1);
+    expect(container.childNodes.length).toBe(0);
+  });
+
 });
