@@ -15,6 +15,10 @@ async function startDevServer() {
     const server = await createServer({
       root: projectRoot,
       configFile: false,
+      esbuild: {
+        jsx: "automatic",
+        jsxImportSource: "@veyro/runtime"
+     },
       server: {
         host: "localhost",
         port: 3000,
@@ -37,8 +41,12 @@ async function startDevServer() {
 async function buildApplication() {
   try {
     await build({
-      root: projectRoot,
-      configFile: false
+        root: projectRoot,
+        configFile: false,
+        esbuild: {
+            jsx: "automatic",
+            jsxImportSource: "@veyro/runtime"
+        }
     });
 
     console.log("\nVEYRO production build completed.");

@@ -5,10 +5,12 @@
   "type": "module",
   "main": "./src/index.js",
   "exports": {
-    ".": {
-      "types": "./types/index.d.ts",
-      "import": "./src/index.js"
-    }
+  ".": {
+    "types": "./types/index.d.ts",
+    "default": "./src/index.js"
+  },
+  "./jsx-runtime": "./src/jsx-runtime.js",
+  "./jsx-dev-runtime": "./src/jsx-runtime.js"
   },
   "files": [
     "src",
