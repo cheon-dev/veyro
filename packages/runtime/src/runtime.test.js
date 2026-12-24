@@ -579,4 +579,166 @@ describe("VEYRO Runtime", () => {
     expect(container.childNodes.length).toBe(0);
   });
 
+  it("preserves keyed DOM elements when mixed keyed and unkeyed children are reordered", async () => {
+    function App() {
+      const [reversed, setReversed] = useState(false);
+
+      const keyedApple = h("p", { key: "apple" }, "Apple");
+      const unkeyedItem = h("p", null, "Unkeyed");
+      const keyedBanana = h("p", { key: "banana" }, "Banana");
+
+      const children = reversed
+        ? [keyedBanana, unkeyedItem, keyedApple]
+        : [keyedApple, unkeyedItem, keyedBanana];
+
+      return h("main", null,
+        h("button", {
+          onClick: () => setReversed(value => !value)
+        }, "Reorder"),
+
+        h("section", null, children)
+      );
+    }
+
+    mount(App);
+
+    const originalApple = container.querySelector("section")
+      .children[0];
+
+    const originalUnkeyed = container.querySelector("section")
+      .children[1];
+
+    const originalBanana = container.querySelector("section")
+      .children[2];
+
+    container.querySelector("button").click();
+    await Promise.resolve();
+
+    const updatedChildren = Array.from(
+      container.querySelector("section").children
+    );
+
+    expect(updatedChildren[0]).toBe(originalBanana);
+    expect(updatedChildren[1]).toBe(originalUnkeyed);
+    expect(updatedChildren[2]).toBe(originalApple);
+  });
+
+  it("preserves unkeyed component state when a keyed sibling is inserted before it", async () => {
+    function Counter() {
+      const [count, setCount] = useState(0);
+
+      return h("button", {
+        id: "counter",
+        onClick: () => setCount(value => value + 1)
+      }, `Count: ${count}`);
+    }
+
+    function App() {
+      const [inserted, setInserted] = useState(false);
+
+      const children = inserted
+        ? [
+            h("p", { key: "new" }, "New keyed item"),
+            h(Counter, null),
+            h("p", { key: "tail" }, "Tail")
+          ]
+        : [
+            h(Counter, null),
+            h("p", { key: "tail" }, "Tail")
+          ];
+
+      return h("main", null,
+        h("button", {
+          id: "insert",
+          onClick: () => setInserted(true)
+        }, "Insert"),
+
+        h("section", null, children)
+      );
+    }
+
+    mount(App);
+
+    const counter = container.querySelector("#counter");
+
+    counter.click();
+    await Promise.resolve();
+
+    expect(counter.textContent).toBe("Count: 1");
+
+    container.querySelector("#insert").click();
+    await Promise.resolve();
+
+    const updatedCounter = container.querySelector("#counter");
+
+    expect(updatedCounter).toBe(counter);
+    expect(updatedCounter.textContent).toBe("Count: 1");
+  });
+
+  it("preserves effect lifecycle when an unkeyed component moves to a new path", async () => {
+    const effect = vi.fn();
+    const cleanup = vi.fn();
+
+    function Counter() {
+      const [count, setCount] = useState(0);
+
+      useEffect(() => {
+        effect();
+
+        return cleanup;
+      }, []);
+
+      return h("button", {
+        id: "counter",
+        onClick: () => setCount(value => value + 1)
+      }, `Count: ${count}`);
+    }
+
+    function App() {
+      const [inserted, setInserted] = useState(false);
+
+      const children = inserted
+        ? [
+            h("p", { key: "new" }, "New item"),
+            h(Counter, null)
+          ]
+        : [
+            h(Counter, null)
+          ];
+
+      return h("main", null,
+        h("button", {
+          id: "insert",
+          onClick: () => setInserted(true)
+        }, "Insert"),
+
+        h("section", null, children)
+      );
+    }
+
+    mount(App);
+
+    const originalCounter = container.querySelector("#counter");
+
+    expect(effect).toHaveBeenCalledTimes(1);
+
+    originalCounter.click();
+    await Promise.resolve();
+
+    container.querySelector("#insert").click();
+    await Promise.resolve();
+
+    const updatedCounter = container.querySelector("#counter");
+
+    expect(updatedCounter).toBe(originalCounter);
+    expect(updatedCounter.textContent).toBe("Count: 1");
+    expect(effect).toHaveBeenCalledTimes(1);
+    expect(cleanup).not.toHaveBeenCalled();
+
+    root.unmount();
+    root = undefined;
+
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
 });

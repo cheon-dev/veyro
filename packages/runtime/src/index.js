@@ -230,11 +230,15 @@ function disposeInstance(instance, root) {
   if (!instance) return;
 
   if (instance.kind === "component") {
-    const component = root.components.get(instance.path);
+    const component = instance.component ||
+      root.components.get(instance.path);
 
     if (component) {
       cleanup(component);
-      root.components.delete(instance.path);
+
+      if (root.components.get(instance.path) === component) {
+        root.components.delete(instance.path);
+      }
     }
 
     disposeInstance(instance.child, root);
@@ -381,7 +385,6 @@ function reconcileChildren(parent, oldChildren, newChildren, root, path, boundar
   // Match new children with their previous instances.
   const matches = [];
   const seenKeys = new Set();
-  let unkeyedIndex = 0;
 
   for (let i = 0; i < newChildren.length; i++) {
     const rawNode = newChildren[i];
@@ -413,9 +416,41 @@ function reconcileChildren(parent, oldChildren, newChildren, root, path, boundar
       keyedOld.delete(key);
     } else {
       matches.push({
-        old: unkeyedOld[unkeyedIndex++] || null,
+        old: oldChildren[i]?.key == null
+          ? oldChildren[i]
+          : null,
         path: `${path}/${i}`
       });
+    }
+  }
+
+  const reusedUnkeyed = new Set(
+    matches
+      .map(match => match.old)
+      .filter(child => child?.key == null)
+  );
+  let unkeyedIndex = 0;
+
+  for (let i = 0; i < matches.length; i++) {
+    if (
+      getNodeKey(newChildren[i]) != null ||
+      matches[i].old
+    ) {
+      continue;
+    }
+
+    while (
+      unkeyedIndex < unkeyedOld.length &&
+      reusedUnkeyed.has(unkeyedOld[unkeyedIndex])
+    ) {
+      unkeyedIndex++;
+    }
+
+    const old = unkeyedOld[unkeyedIndex++] || null;
+    matches[i].old = old;
+
+    if (old) {
+      reusedUnkeyed.add(old);
     }
   }
 
@@ -541,6 +576,11 @@ function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
   if (typeof node.type === "function") {
     let component = root.components.get(path);
     let instance = oldInstance;
+    const reusedComponent =
+      instance?.kind === "component" &&
+      instance.type === node.type
+        ? instance.component || root.components.get(instance.path)
+        : null;
 
     if (
       component &&
@@ -549,6 +589,26 @@ function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
       cleanup(component);
       root.components.delete(path);
       component = null;
+    }
+
+    if (
+      reusedComponent &&
+      reusedComponent.type === node.type
+    ) {
+      if (component && component !== reusedComponent) {
+        cleanup(component);
+        root.components.delete(path);
+      }
+
+      if (
+        instance.path !== path &&
+        root.components.get(instance.path) === reusedComponent
+      ) {
+        root.components.delete(instance.path);
+      }
+
+      component = reusedComponent;
+      root.components.set(path, component);
     }
 
     if (
@@ -563,7 +623,8 @@ function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
         kind: "component",
         type: node.type,
         path,
-        child: null
+        child: null,
+        component: null
       };
     }
 
@@ -576,6 +637,8 @@ function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
       root.components.set(path, component);
     }
 
+    instance.path = path;
+    instance.component = component;
     root.used.add(path);
 
     const previousComponent = activeComponent;
