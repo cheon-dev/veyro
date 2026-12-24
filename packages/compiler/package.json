@@ -1,0 +1,18 @@
+{
+  "name": "@veyro/compiler",
+  "version": "0.1.0",
+  "description": "JSX compiler infrastructure for VEYRO.js",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "types"
+  ],
+  "license": "MIT"
+}

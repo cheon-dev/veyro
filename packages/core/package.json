@@ -1,0 +1,19 @@
+{
+  "name": "@veyro/core",
+  "version": "0.1.0",
+  "description": "Core application engine for VEYRO.js",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "types"
+  ],
+  "license": "MIT"
+}

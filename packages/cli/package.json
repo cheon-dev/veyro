@@ -1,0 +1,17 @@
+{
+  "name": "@veyro/cli",
+  "version": "0.1.0",
+  "description": "Command-line interface for VEYRO.js",
+  "type": "module",
+  "bin": {
+    "veyro": "./src/index.js"
+  },
+  "scripts": {
+  "dev": "node src/index.js dev ../../examples/basic-app",
+  "build": "node src/index.js build ../../examples/basic-app"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "vite": "^8.4.5"
+  }
+}

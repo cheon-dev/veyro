@@ -1,0 +1,10 @@
+{
+  "name": "veyro-basic-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@veyro/core": "workspace:*",
+    "@veyro/runtime": "workspace:*"
+  }
+}
