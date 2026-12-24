@@ -149,6 +149,194 @@ describe("VEYRO Runtime", () => {
       .toBe("1");
   });
 
+
+  it("preserves keyed DOM elements when list items are reordered", async () => {
+    function TodoList() {
+      const [items, setItems] = useState([
+        { id: 1, name: "Apple" },
+        { id: 2, name: "Banana" },
+        { id: 3, name: "Orange" }
+      ]);
+
+      return h("div", null,
+        h("button", {
+          onClick: () => {
+            setItems(items => [items[2], items[0], items[1]]);
+          }
+        }, "Reorder"),
+
+        h("ul", null,
+          items.map(item =>
+            h("li", { key: item.id }, item.name)
+          )
+        )
+      );
+    }
+
+    mount(TodoList);
+
+    const originalItems = Array.from(
+      container.querySelectorAll("li")
+    );
+
+    container.querySelector("button").click();
+    await Promise.resolve();
+
+    const updatedItems = Array.from(
+      container.querySelectorAll("li")
+    );
+
+    expect(updatedItems[0]).toBe(originalItems[2]);
+    expect(updatedItems[1]).toBe(originalItems[0]);
+    expect(updatedItems[2]).toBe(originalItems[1]);
+
+    expect(updatedItems.map(item => item.textContent)).toEqual([
+      "Orange",
+      "Apple",
+      "Banana"
+    ]);
+  });
+
+  it("preserves keyed DOM elements when inserting list items", async () => {
+    function App() {
+      const [items, setItems] = useState([
+        { id: 1, name: "Apple" },
+        { id: 2, name: "Banana" }
+      ]);
+
+      return h("div", null,
+        h("button", {
+          onClick: () => setItems(items => [
+            { id: 3, name: "Orange" },
+            ...items
+          ])
+        }, "Insert"),
+
+        h("ul", null,
+          items.map(item =>
+            h("li", { key: item.id }, item.name)
+          )
+        )
+      );
+    }
+
+    mount(App);
+
+    const originalItems = Array.from(
+      container.querySelectorAll("li")
+    );
+
+    container.querySelector("button").click();
+    await Promise.resolve();
+
+    const updatedItems = Array.from(
+      container.querySelectorAll("li")
+    );
+
+    expect(updatedItems).toHaveLength(3);
+    expect(updatedItems[0].textContent).toBe("Orange");
+    expect(updatedItems[1]).toBe(originalItems[0]);
+    expect(updatedItems[2]).toBe(originalItems[1]);
+  });
+
+  it("preserves keyed DOM elements when deleting list items", async () => {
+    function App() {
+      const [items, setItems] = useState([
+        { id: 1, name: "Apple" },
+        { id: 2, name: "Banana" },
+        { id: 3, name: "Orange" }
+      ]);
+
+      return h("div", null,
+        h("button", {
+          onClick: () => setItems(items =>
+            items.filter(item => item.id !== 2)
+          )
+        }, "Delete"),
+
+        h("ul", null,
+          items.map(item =>
+            h("li", { key: item.id }, item.name)
+          )
+        )
+      );
+    }
+
+    mount(App);
+
+    const originalItems = Array.from(
+      container.querySelectorAll("li")
+    );
+
+    container.querySelector("button").click();
+    await Promise.resolve();
+
+    const updatedItems = Array.from(
+      container.querySelectorAll("li")
+    );
+
+    expect(updatedItems).toHaveLength(2);
+    expect(updatedItems[0]).toBe(originalItems[0]);
+    expect(updatedItems[1]).toBe(originalItems[2]);
+    expect(container.textContent).not.toContain("Banana");
+  });
+
+  it("preserves keyed component state when components are reordered", async () => {
+    function Counter({ name }) {
+      const [count, setCount] = useState(0);
+
+      return h("button", {
+        "data-name": name,
+        onClick: () => setCount(value => value + 1)
+      }, `${name}: ${count}`);
+    }
+
+    function App() {
+      const [items, setItems] = useState([
+        { id: 1, name: "Apple" },
+        { id: 2, name: "Banana" }
+      ]);
+
+      return h("div", null,
+        h("button", {
+          id: "reorder",
+          onClick: () => setItems(items => [
+            items[1],
+            items[0]
+          ])
+        }, "Reorder"),
+
+        items.map(item =>
+          h(Counter, {
+            key: item.id,
+            name: item.name
+          })
+        )
+      );
+    }
+
+    mount(App);
+
+    const apple = container.querySelector('[data-name="Apple"]');
+    const banana = container.querySelector('[data-name="Banana"]');
+
+    apple.click();
+    await Promise.resolve();
+
+    expect(apple.textContent).toBe("Apple: 1");
+
+    container.querySelector("#reorder").click();
+    await Promise.resolve();
+
+    const updatedButtons = Array.from(
+      container.querySelectorAll("[data-name]")
+    );
+
+    expect(updatedButtons[0]).toBe(banana);
+    expect(updatedButtons[1]).toBe(apple);
+    expect(updatedButtons[1].textContent).toBe("Apple: 1");
+  });
+
   it("updates attributes while preserving the element", async () => {
     function App() {
       const [active, setActive] = useState(false);
@@ -211,6 +399,23 @@ describe("VEYRO Runtime", () => {
 
     expect(firstHandler).not.toHaveBeenCalled();
     expect(secondHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws an error when sibling elements have duplicate keys", () => {
+    function App() {
+      return h("ul", null,
+        h("li", { key: "same" }, "Apple"),
+        h("li", { key: "same" }, "Banana")
+      );
+    }
+
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    expect(() => {
+      root.render(h(App, null));
+    }).toThrow('VEYRO: Duplicate key "same".');
   });
 
 });

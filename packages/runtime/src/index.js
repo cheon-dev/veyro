@@ -301,17 +301,93 @@ function patchProps(element, instance, previousProps, nextProps) {
   }
 }
 
+
+function getNodeKey(rawNode) {
+  const node = normalizeNode(rawNode);
+
+  if (!node || typeof node !== "object") {
+    return null;
+  }
+
+  return node.key ?? node.props?.key ?? null;
+}
+
+function getKeyPath(path, key) {
+  return `${path}/key:${encodeURIComponent(
+    `${typeof key}:${String(key)}`
+  )}`;
+}
+
+
+
 function reconcileChildren(parent, oldChildren, newChildren, root, path, boundary) {
+  const keyedOld = new Map();
+  const unkeyedOld = [];
+
+  // Separate previous children into keyed and unkeyed children.
+  for (const child of oldChildren) {
+    if (child.key != null) {
+      keyedOld.set(child.key, child);
+    } else {
+      unkeyedOld.push(child);
+    }
+  }
+
+  // Match new children with their previous instances.
+  const matches = [];
+  const seenKeys = new Set();
+  let unkeyedIndex = 0;
+
+  for (let i = 0; i < newChildren.length; i++) {
+    const rawNode = newChildren[i];
+    const key = getNodeKey(rawNode);
+
+    if (key != null) {
+      if (
+        typeof key === "object" ||
+        typeof key === "function"
+      ) {
+        throw new Error(
+          "VEYRO: Keys must be primitive values."
+        );
+      }
+
+      if (seenKeys.has(key)) {
+        throw new Error(
+          `VEYRO: Duplicate key "${String(key)}".`
+        );
+      }
+
+      seenKeys.add(key);
+
+      matches.push({
+        old: keyedOld.get(key) || null,
+        path: getKeyPath(path, key)
+      });
+
+      keyedOld.delete(key);
+    } else {
+      matches.push({
+        old: unkeyedOld[unkeyedIndex++] || null,
+        path: `${path}/${i}`
+      });
+    }
+  }
+
   const result = [];
   let anchor = boundary;
 
+  // Reconcile backwards so existing DOM nodes can be moved
+  // into their correct positions.
   for (let i = newChildren.length - 1; i >= 0; i--) {
+    const match = matches[i];
+
     const child = reconcileNode(
       parent,
-      oldChildren[i] || null,
+      match.old,
       newChildren[i],
       root,
-      `${path}/${i}`,
+      match.path,
       anchor
     );
 
@@ -321,12 +397,20 @@ function reconcileChildren(parent, oldChildren, newChildren, root, path, boundar
     anchor = firstDom(child);
   }
 
-  for (let i = newChildren.length; i < oldChildren.length; i++) {
-    removeInstance(parent, oldChildren[i], root);
+  // Remove previous children that were not reused.
+  const reused = new Set(
+    matches.map(match => match.old).filter(Boolean)
+  );
+
+  for (const oldChild of oldChildren) {
+    if (!reused.has(oldChild)) {
+      removeInstance(parent, oldChild, root);
+    }
   }
 
   return result;
 }
+
 
 function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
   const node = normalizeNode(rawNode);
@@ -404,6 +488,8 @@ function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
       instance.end
     );
 
+    instance.key = getNodeKey(node);
+
     return instance;
   }
 
@@ -471,6 +557,8 @@ function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
       anchor
     );
 
+    instance.key = getNodeKey(node);
+
     return instance;
   }
 
@@ -519,6 +607,7 @@ function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
   );
 
   instance.props = { ...(node.props || {}) };
+  instance.key = getNodeKey(node);
 
   return instance;
 }
