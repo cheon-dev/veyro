@@ -1,0 +1,91 @@
+# VEYRO.js
+
+**VEYRO.js** is an experimental JavaScript framework focused on component-based UI development, reactive state management, and DOM rendering.
+
+The project is currently under active development.
+
+## Features
+
+- Component-based rendering
+- Virtual DOM reconciliation
+- Keyed element reconciliation
+- Component lifecycle management
+- Reactive state with `useState()`
+- Side effects with `useEffect()`
+- JSX automatic runtime support
+- TypeScript and JSX type declarations
+- Development server and production build through the VEYRO CLI
+
+## Project Structure
+
+```text
+veyro/
+├── packages/
+│   ├── cli/
+│   ├── compiler/
+│   ├── core/
+│   └── runtime/
+├── examples/
+│   └── basic-app/
+├── docs/
+│   ├── getting-started.md
+│   ├── runtime-api.md
+│   └── jsx-typescript.md
+├── tests/
+├── package.json
+└── pnpm-workspace.yaml
+```
+
+## Requirements
+
+- Node.js 22 or newer
+- pnpm
+- Code editor (Visual Studio Code recommended)
+
+## Getting Started
+
+Clone the repository and install its dependencies:
+
+```bash
+git clone <repository-url>
+cd veyro
+pnpm install
+```
+
+Start the development server:
+
+```bash
+pnpm dev
+```
+
+Create a production build:
+
+```bash
+pnpm build
+```
+
+**Note:** The current root development and build scripts target the included `examples/basic-app` project.
+
+## Documentation
+
+- [Getting Started](docs/getting-started.md)
+- [Runtime API Reference](docs/runtime-api.md)
+- [JSX and TypeScript Guide](docs/jsx-typescript.md)
+
+## Development Commands
+
+| Command | Description |
+|---|---|
+| `pnpm dev` | Starts the example application's development server |
+| `pnpm build` | Builds the example application |
+| `pnpm test` | Runs the test suite |
+| `pnpm test:watch` | Runs tests in watch mode |
+| `pnpm typecheck` | Checks TypeScript types |
+
+## Current Development Status
+
+VEYRO.js is an experimental framework. Its APIs and internal implementation may change as development continues.
+
+## License
+
+MIT
