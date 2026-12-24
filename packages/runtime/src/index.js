@@ -1,10 +1,14 @@
+
 export const Fragment = Symbol("VEYRO.Fragment");
 
 export function createElement(type, props, ...children) {
+  const { key = null, ...rest } = props || {};
+
   return {
     type,
+    key,
     props: {
-      ...props,
+      ...rest,
       children: children.flat(Infinity)
     }
   };
@@ -20,7 +24,11 @@ function getHook() {
   }
 
   const index = hookIndex++;
-  return { component: activeComponent, index };
+
+  return {
+    component: activeComponent,
+    index
+  };
 }
 
 export function useState(initialValue) {
@@ -44,7 +52,7 @@ export function useState(initialValue) {
 
     if (!Object.is(value, hook.value)) {
       hook.value = value;
-      root.schedule();
+      root?.schedule();
     }
   }
 
@@ -55,12 +63,21 @@ export function useEffect(effect, deps) {
   const { component, index } = getHook();
   const previous = component.hooks[index];
 
-  const changed = !previous || !deps || !previous.deps ||
+  const changed =
+    !previous ||
+    !deps ||
+    !previous.deps ||
     deps.length !== previous.deps.length ||
-    deps.some((value, i) => !Object.is(value, previous.deps[i]));
+    deps.some((value, i) =>
+      !Object.is(value, previous.deps[i])
+    );
 
   if (changed) {
-    const hook = { deps, cleanup: previous?.cleanup };
+    const hook = {
+      deps: deps ? [...deps] : undefined,
+      cleanup: previous?.cleanup
+    };
+
     component.hooks[index] = hook;
 
     currentRoot.effects.push(() => {
@@ -72,41 +89,359 @@ export function useEffect(effect, deps) {
 
 function cleanup(component) {
   for (const hook of component.hooks) {
-    if (typeof hook?.cleanup === "function") hook.cleanup();
+    if (typeof hook?.cleanup === "function") {
+      hook.cleanup();
+      hook.cleanup = undefined;
+    }
   }
 }
 
-function renderNode(node, root, path) {
+function normalizeNode(node) {
+  if (Array.isArray(node)) {
+    return {
+      type: Fragment,
+      props: { children: node }
+    };
+  }
+
+  return node;
+}
+
+function getChildren(node) {
+  const children = node?.props?.children;
+
+  if (children == null) return [];
+  return Array.isArray(children) ? children : [children];
+}
+
+function firstDom(instance) {
+  if (!instance) return null;
+
+  if (instance.kind === "component") {
+    return firstDom(instance.child);
+  }
+
+  return instance.kind === "fragment"
+    ? instance.start
+    : instance.dom;
+}
+
+function lastDom(instance) {
+  if (!instance) return null;
+
+  if (instance.kind === "component") {
+    return lastDom(instance.child);
+  }
+
+  return instance.kind === "fragment"
+    ? instance.end
+    : instance.dom;
+}
+
+function moveBefore(parent, instance, anchor) {
+  const first = firstDom(instance);
+  const last = lastDom(instance);
+
+  if (!first || !last) return;
+
+  if (last.nextSibling === anchor) return;
+
+  const fragment = document.createDocumentFragment();
+  let current = first;
+
+  while (current) {
+    const next = current.nextSibling;
+    fragment.appendChild(current);
+
+    if (current === last) break;
+    current = next;
+  }
+
+  parent.insertBefore(fragment, anchor);
+}
+
+function removeInstance(parent, instance, root) {
+  if (!instance) return;
+
+  disposeInstance(instance, root);
+
+  const first = firstDom(instance);
+  const last = lastDom(instance);
+
+  if (!first || !last) return;
+
+  let current = first;
+
+  while (current) {
+    const next = current.nextSibling;
+    parent.removeChild(current);
+
+    if (current === last) break;
+    current = next;
+  }
+}
+
+function disposeInstance(instance, root) {
+  if (!instance) return;
+
+  if (instance.kind === "component") {
+    const component = root.components.get(instance.path);
+
+    if (component) {
+      cleanup(component);
+      root.components.delete(instance.path);
+    }
+
+    disposeInstance(instance.child, root);
+    return;
+  }
+
+  if (instance.kind === "element" || instance.kind === "fragment") {
+    for (const child of instance.children || []) {
+      disposeInstance(child, root);
+    }
+  }
+}
+
+function updateStyle(element, previous, next) {
+  previous = previous || {};
+  next = next || {};
+
+  for (const property of Object.keys(previous)) {
+    if (!(property in next)) {
+      element.style[property] = "";
+    }
+  }
+
+  for (const [property, value] of Object.entries(next)) {
+    if (previous[property] !== value) {
+      element.style[property] = value ?? "";
+    }
+  }
+}
+
+function updateEvent(element, instance, name, nextHandler) {
+  const previousHandler = instance.events[name];
+
+  if (previousHandler === nextHandler) return;
+
+  const eventName = name.slice(2).toLowerCase();
+
+  if (previousHandler) {
+    element.removeEventListener(eventName, previousHandler);
+  }
+
+  if (typeof nextHandler === "function") {
+    element.addEventListener(eventName, nextHandler);
+    instance.events[name] = nextHandler;
+  } else {
+    delete instance.events[name];
+  }
+}
+
+function updateProp(element, instance, name, previous, next) {
+  if (name === "children" || name === "key") return;
+
+  if (name.startsWith("on")) {
+    updateEvent(element, instance, name, next);
+    return;
+  }
+
+  if (name === "className") {
+    if (previous !== next) {
+      element.setAttribute("class", next ?? "");
+    }
+    return;
+  }
+
+  if (name === "style") {
+    updateStyle(element, previous, next);
+    return;
+  }
+
+  if (name === "value" || name === "checked") {
+    if (next == null) {
+      if (name === "value") element.value = "";
+      else element.checked = false;
+    } else if (element[name] !== next) {
+      element[name] = next;
+    }
+    return;
+  }
+
+  if (next == null || next === false) {
+    element.removeAttribute(name);
+    return;
+  }
+
+  if (next === true) {
+    element.setAttribute(name, "");
+    return;
+  }
+
+  if (previous !== next) {
+    element.setAttribute(name, String(next));
+  }
+}
+
+function patchProps(element, instance, previousProps, nextProps) {
+  const names = new Set([
+    ...Object.keys(previousProps || {}),
+    ...Object.keys(nextProps || {})
+  ]);
+
+  for (const name of names) {
+    updateProp(
+      element,
+      instance,
+      name,
+      previousProps?.[name],
+      nextProps?.[name]
+    );
+  }
+}
+
+function reconcileChildren(parent, oldChildren, newChildren, root, path, boundary) {
+  const result = [];
+  let anchor = boundary;
+
+  for (let i = newChildren.length - 1; i >= 0; i--) {
+    const child = reconcileNode(
+      parent,
+      oldChildren[i] || null,
+      newChildren[i],
+      root,
+      `${path}/${i}`,
+      anchor
+    );
+
+    result[i] = child;
+
+    moveBefore(parent, child, anchor);
+    anchor = firstDom(child);
+  }
+
+  for (let i = newChildren.length; i < oldChildren.length; i++) {
+    removeInstance(parent, oldChildren[i], root);
+  }
+
+  return result;
+}
+
+function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
+  const node = normalizeNode(rawNode);
+
   if (node == null || typeof node === "boolean") {
-    return document.createTextNode("");
+    if (oldInstance?.kind === "empty") {
+      return oldInstance;
+    }
+
+    if (oldInstance) {
+      removeInstance(parent, oldInstance, root);
+    }
+
+    const dom = document.createComment("empty");
+    parent.insertBefore(dom, anchor);
+
+    return {
+      kind: "empty",
+      dom
+    };
   }
 
   if (typeof node === "string" || typeof node === "number") {
-    return document.createTextNode(String(node));
-  }
+    const value = String(node);
 
-  if (Array.isArray(node)) {
-    const fragment = document.createDocumentFragment();
-    node.forEach((child, i) => {
-      fragment.append(renderNode(child, root, `${path}/${i}`));
-    });
-    return fragment;
+    if (oldInstance?.kind === "text") {
+      if (oldInstance.dom.nodeValue !== value) {
+        oldInstance.dom.nodeValue = value;
+      }
+
+      return oldInstance;
+    }
+
+    if (oldInstance) {
+      removeInstance(parent, oldInstance, root);
+    }
+
+    const dom = document.createTextNode(value);
+    parent.insertBefore(dom, anchor);
+
+    return {
+      kind: "text",
+      dom
+    };
   }
 
   if (node.type === Fragment) {
-    return renderNode(node.props.children, root, `${path}/fragment`);
+    let instance = oldInstance;
+
+    if (instance?.kind !== "fragment") {
+      if (instance) {
+        removeInstance(parent, instance, root);
+      }
+
+      const start = document.createComment("fragment-start");
+      const end = document.createComment("fragment-end");
+
+      parent.insertBefore(start, anchor);
+      parent.insertBefore(end, anchor);
+
+      instance = {
+        kind: "fragment",
+        start,
+        end,
+        children: []
+      };
+    }
+
+    instance.children = reconcileChildren(
+      parent,
+      instance.children,
+      getChildren(node),
+      root,
+      path,
+      instance.end
+    );
+
+    return instance;
   }
 
   if (typeof node.type === "function") {
     let component = root.components.get(path);
+    let instance = oldInstance;
 
-    if (component && component.type !== node.type) {
+    if (
+      component &&
+      component.type !== node.type
+    ) {
       cleanup(component);
+      root.components.delete(path);
       component = null;
     }
 
+    if (
+      instance?.kind !== "component" ||
+      instance.type !== node.type
+    ) {
+      if (instance) {
+        removeInstance(parent, instance, root);
+      }
+
+      instance = {
+        kind: "component",
+        type: node.type,
+        path,
+        child: null
+      };
+    }
+
     if (!component) {
-      component = { type: node.type, hooks: [] };
+      component = {
+        type: node.type,
+        hooks: []
+      };
+
       root.components.set(path, component);
     }
 
@@ -114,46 +449,83 @@ function renderNode(node, root, path) {
 
     const previousComponent = activeComponent;
     const previousIndex = hookIndex;
+
     activeComponent = component;
     hookIndex = 0;
 
-    let result;
+    let output;
+
     try {
-      result = node.type(node.props);
+      output = node.type(node.props || {});
     } finally {
       activeComponent = previousComponent;
       hookIndex = previousIndex;
     }
 
-    return renderNode(result, root, `${path}/output`);
+    instance.child = reconcileNode(
+      parent,
+      instance.child,
+      output,
+      root,
+      `${path}/output`,
+      anchor
+    );
+
+    return instance;
   }
 
-  const element = document.createElement(node.type);
+  if (typeof node.type !== "string") {
+    throw new Error("VEYRO: Invalid element type.");
+  }
 
-  for (const [name, value] of Object.entries(node.props || {})) {
-    if (name === "children" || name === "key") continue;
+  let instance = oldInstance;
 
-    if (name.startsWith("on") && typeof value === "function") {
-      element.addEventListener(name.slice(2).toLowerCase(), value);
-    } else if (name === "className") {
-      element.setAttribute("class", value);
-    } else if (name === "style" && typeof value === "object") {
-      Object.assign(element.style, value);
-    } else if (name === "value" || name === "checked") {
-      element[name] = value;
-    } else if (value === true) {
-      element.setAttribute(name, "");
-    } else if (value !== false && value != null) {
-      element.setAttribute(name, String(value));
+  if (
+    instance?.kind !== "element" ||
+    instance.type !== node.type
+  ) {
+    if (instance) {
+      removeInstance(parent, instance, root);
     }
+
+    const element = document.createElement(node.type);
+
+    instance = {
+      kind: "element",
+      type: node.type,
+      dom: element,
+      props: {},
+      events: {},
+      children: []
+    };
+
+    parent.insertBefore(element, anchor);
   }
 
-  element.append(renderNode(node.props?.children, root, `${path}/children`));
-  return element;
+  patchProps(
+    instance.dom,
+    instance,
+    instance.props,
+    node.props || {}
+  );
+
+  instance.children = reconcileChildren(
+    instance.dom,
+    instance.children,
+    getChildren(node),
+    root,
+    path,
+    null
+  );
+
+  instance.props = { ...(node.props || {}) };
+
+  return instance;
 }
 
 export function createRoot(container) {
   let tree;
+  let instance = null;
   let pending = false;
   let mounted = true;
 
@@ -164,23 +536,37 @@ export function createRoot(container) {
 
     schedule() {
       if (pending || !mounted) return;
+
       pending = true;
+
       queueMicrotask(() => {
         pending = false;
-        if (mounted) render();
+
+        if (mounted) {
+          render();
+        }
       });
     }
   };
 
   function render() {
+    if (!mounted || tree === undefined) return;
+
     const previousRoot = currentRoot;
     currentRoot = root;
+
     root.effects = [];
     root.used = new Set();
 
     try {
-      const dom = renderNode(tree, root, "root");
-      container.replaceChildren(dom);
+      instance = reconcileNode(
+        container,
+        instance,
+        tree,
+        root,
+        "root",
+        null
+      );
 
       for (const [path, component] of root.components) {
         if (!root.used.has(path)) {
@@ -189,7 +575,9 @@ export function createRoot(container) {
         }
       }
 
-      for (const effect of root.effects) effect();
+      for (const effect of root.effects) {
+        effect();
+      }
     } finally {
       currentRoot = previousRoot;
     }
@@ -197,15 +585,27 @@ export function createRoot(container) {
 
   return {
     render(node) {
-      mounted = true;
+      if (!mounted) {
+        mounted = true;
+      }
+
       tree = node;
       render();
     },
 
     unmount() {
+      if (!mounted) return;
+
       mounted = false;
-      for (const component of root.components.values()) cleanup(component);
+
+      for (const component of root.components.values()) {
+        cleanup(component);
+      }
+
       root.components.clear();
+      instance = null;
+      tree = undefined;
+
       container.replaceChildren();
     }
   };

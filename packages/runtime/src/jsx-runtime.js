@@ -5,7 +5,7 @@ export { Fragment };
 export function jsx(type, props, key) {
   return {
     type,
-    key,
+    key: key ?? null,
     props: props || {}
   };
 }
