@@ -7,9 +7,13 @@
     "checkJs": false,
     "strict": true,
     "noEmit": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "@veyro/runtime"
   },
   "include": [
-    "packages/**/*.d.ts"
+    "packages/**/*.d.ts",
+    "examples/**/*.ts",
+    "examples/**/*.tsx"
   ]
 }

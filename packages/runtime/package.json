@@ -5,12 +5,21 @@
   "type": "module",
   "main": "./src/index.js",
   "exports": {
-  ".": {
-    "types": "./types/index.d.ts",
-    "default": "./src/index.js"
-  },
-  "./jsx-runtime": "./src/jsx-runtime.js",
-  "./jsx-dev-runtime": "./src/jsx-runtime.js"
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./jsx-runtime": {
+      "types": "./types/jsx-runtime.d.ts",
+      "import": "./src/jsx-runtime.js",
+      "default": "./src/jsx-runtime.js"
+    },
+    "./jsx-dev-runtime": {
+      "types": "./types/jsx-runtime.d.ts",
+      "import": "./src/jsx-runtime.js",
+      "default": "./src/jsx-runtime.js"
+    }
   },
   "files": [
     "src",
