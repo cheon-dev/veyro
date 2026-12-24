@@ -9,13 +9,14 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-  "dev": "pnpm --filter @veyro/cli dev",
-  "build": "pnpm --filter @veyro/cli build",
-  "test": "vitest run",
-  "test:watch": "vitest",
-  "typecheck": "tsc --noEmit"
- },
+    "dev": "pnpm --filter @veyro/cli dev",
+    "build": "pnpm --filter @veyro/cli build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
   "devDependencies": {
+    "jsdom": "^31.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
