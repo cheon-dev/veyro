@@ -15,6 +15,7 @@ The project is currently under active development.
 - JSX automatic runtime support
 - TypeScript and JSX type declarations
 - Basic client-side routing with `@veyro/router`
+- HTTP client for backend API integration through `@veyro/http`
 - Development server and production build through the VEYRO CLI
 
 ## Project Structure
@@ -25,12 +26,14 @@ veyro/
 │   ├── cli/
 │   ├── compiler/
 │   ├── core/
+│   ├── http/
 │   ├── router/
 │   └── runtime/
 ├── examples/
 │   └── basic-app/
 ├── docs/
 │   ├── getting-started.md
+│   ├── http-client.md
 │   ├── jsx-typescript.md
 │   ├── router.md
 │   └── runtime-api.md
@@ -75,6 +78,7 @@ pnpm build
 - [Runtime API Reference](docs/runtime-api.md)
 - [JSX and TypeScript Guide](docs/jsx-typescript.md)
 - [Client-Side Routing Guide](docs/router.md)
+- [HTTP Client Guide](docs/http-client.md)
 
 ## Development Commands
 

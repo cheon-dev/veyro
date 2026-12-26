@@ -1,4 +1,5 @@
 import { useEffect, useState } from "@veyro/runtime";
+import HttpDemo from "./HttpDemo.js";
 import {
   createBrowserHistory,
   matchRoute,
@@ -22,6 +23,7 @@ function Home() {
         Increment
       </button>
       <button onClick={() => setCount(0)}>Reset</button>
+      <HttpDemo />
     </section>
   );
 }

@@ -1,0 +1,15 @@
+﻿{
+  "name": "@veyro/http",
+  "version": "0.1.0",
+  "description": "HTTP client for VEYRO.js",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js",
+      "default": "./src/index.js"
+    }
+  },
+  "files": ["src"],
+  "license": "MIT"
+}

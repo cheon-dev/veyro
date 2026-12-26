@@ -26,6 +26,9 @@ importers:
       '@veyro/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@veyro/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@veyro/router':
         specifier: workspace:*
         version: link:../../packages/router
@@ -42,6 +45,8 @@ importers:
   packages/compiler: {}
 
   packages/core: {}
+
+  packages/http: {}
 
   packages/router: {}
 
