@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@veyro/core": "workspace:*",
+    "@veyro/router": "workspace:*",
     "@veyro/runtime": "workspace:*"
   }
 }

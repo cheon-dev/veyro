@@ -14,6 +14,7 @@ The project is currently under active development.
 - Side effects with `useEffect()`
 - JSX automatic runtime support
 - TypeScript and JSX type declarations
+- Basic client-side routing with `@veyro/router`
 - Development server and production build through the VEYRO CLI
 
 ## Project Structure
@@ -24,13 +25,15 @@ veyro/
 │   ├── cli/
 │   ├── compiler/
 │   ├── core/
+│   ├── router/
 │   └── runtime/
 ├── examples/
 │   └── basic-app/
 ├── docs/
 │   ├── getting-started.md
-│   ├── runtime-api.md
-│   └── jsx-typescript.md
+│   ├── jsx-typescript.md
+│   ├── router.md
+│   └── runtime-api.md
 ├── tests/
 ├── package.json
 └── pnpm-workspace.yaml
@@ -71,6 +74,7 @@ pnpm build
 - [Getting Started](docs/getting-started.md)
 - [Runtime API Reference](docs/runtime-api.md)
 - [JSX and TypeScript Guide](docs/jsx-typescript.md)
+- [Client-Side Routing Guide](docs/router.md)
 
 ## Development Commands
 
