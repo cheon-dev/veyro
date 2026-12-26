@@ -6,8 +6,11 @@ import {
   createElement as h,
   createRoot,
   useState,
-  useEffect
+  useEffect,
+  useStore
 } from "./index.js";
+
+import { createStore } from "../../store/src/index.js";
 
 let root;
 let container;
@@ -739,6 +742,72 @@ describe("VEYRO Runtime", () => {
     root = undefined;
 
     expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
+  // ==========================================
+  // SHARED STORE INTEGRATION
+  // ==========================================
+
+  it("reads the initial shared store state", () => {
+    const store = createStore({ count: 5 });
+
+    function App() {
+      const state = useStore(store);
+      return h("p", { id: "store-count" }, `Count: ${state.count}`);
+    }
+
+    mount(App);
+
+    expect(container.querySelector("#store-count").textContent)
+      .toBe("Count: 5");
+  });
+
+  it("re-renders when the shared store changes", async () => {
+    const store = createStore({ count: 0 });
+
+    function App() {
+      const state = useStore(store);
+      return h("p", { id: "store-count" }, `Count: ${state.count}`);
+    }
+
+    mount(App);
+
+    expect(container.querySelector("#store-count").textContent)
+      .toBe("Count: 0");
+
+    store.setState({ count: 10 });
+
+    await Promise.resolve();
+
+    expect(container.querySelector("#store-count").textContent)
+      .toBe("Count: 10");
+  });
+
+  it("unsubscribes when the component unmounts", () => {
+    const store = createStore({ count: 0 });
+    const originalSubscribe = store.subscribe;
+    const unsubscribeSpy = vi.fn();
+
+    store.subscribe = (listener) => {
+      const unsubscribe = originalSubscribe(listener);
+
+      return () => {
+        unsubscribeSpy();
+        unsubscribe();
+      };
+    };
+
+    function App() {
+      const state = useStore(store);
+      return h("p", null, `Count: ${state.count}`);
+    }
+
+    mount(App);
+
+    root.unmount();
+    root = undefined;
+
+    expect(unsubscribeSpy).toHaveBeenCalledOnce();
   });
 
 });

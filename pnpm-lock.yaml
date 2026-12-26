@@ -35,6 +35,9 @@ importers:
       '@veyro/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
+      '@veyro/store':
+        specifier: workspace:*
+        version: link:../../packages/store
 
   packages/cli:
     dependencies:
@@ -51,6 +54,8 @@ importers:
   packages/router: {}
 
   packages/runtime: {}
+
+  packages/store: {}
 
 packages:
 

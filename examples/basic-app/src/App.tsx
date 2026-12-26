@@ -5,6 +5,8 @@ import {
   matchRoute,
   type BrowserHistory
 } from "@veyro/router";
+import StoreDisplay from "./StoreDisplay.js";
+import StoreControls from "./StoreControls.js";
 
 const routes = [
   { path: "/", name: "Home" },
@@ -18,6 +20,15 @@ function Home() {
     <section>
       <h1>Welcome to VEYRO.js</h1>
       <p>JSX + TypeScript Support</p>
+      <hr />
+
+      <h2>VEYRO Shared State Management</h2>
+
+      <StoreDisplay />
+      <StoreControls />
+
+      <hr />
+
       <h2>{count}</h2>
       <button onClick={() => setCount((c) => c + 1)}>
         Increment

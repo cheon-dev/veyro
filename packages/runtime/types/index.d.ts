@@ -74,6 +74,16 @@ export declare function useState<T>(
   initialValue: T | (() => T)
 ): [T, StateSetter<T>];
 
+export interface VeyroStore<T> {
+  getState(): T;
+  setState(update: T | ((previousState: T) => T)): void;
+  subscribe(listener: (state: T) => void): () => void;
+}
+
+export declare function useStore<T>(
+  store: VeyroStore<T>
+): T;
+
 export declare function useEffect(
   effect: () => void | (() => void),
   deps?: readonly unknown[]

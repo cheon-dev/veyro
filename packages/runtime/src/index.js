@@ -108,6 +108,16 @@ export function useEffect(effect, deps) {
   }
 }
 
+export function useStore(store) {
+  const [state, setState] = useState(store.getState());
+
+  useEffect(() => {
+    return store.subscribe(setState);
+  }, [store]);
+
+  return state;
+}
+
 function flushEffects(instance, root) {
   if (!instance || !root.isMounted()) return;
 

@@ -11,6 +11,8 @@ The project is currently under active development.
 - Keyed element reconciliation
 - Component lifecycle management
 - Reactive state with `useState()`
+- Shared state management through `@veyro/store`
+- Reactive store subscriptions with `useStore()`
 - Side effects with `useEffect()`
 - JSX automatic runtime support
 - TypeScript and JSX type declarations
@@ -28,6 +30,7 @@ veyro/
 │   ├── core/
 │   ├── http/
 │   ├── router/
+│   ├── store/
 │   └── runtime/
 ├── examples/
 │   └── basic-app/
@@ -36,7 +39,8 @@ veyro/
 │   ├── http-client.md
 │   ├── jsx-typescript.md
 │   ├── router.md
-│   └── runtime-api.md
+│   ├── runtime-api.md
+│   └── state-management.md
 ├── tests/
 ├── package.json
 └── pnpm-workspace.yaml
@@ -79,6 +83,7 @@ pnpm build
 - [JSX and TypeScript Guide](docs/jsx-typescript.md)
 - [Client-Side Routing Guide](docs/router.md)
 - [HTTP Client Guide](docs/http-client.md)
+- [State Management Guide](docs/state-management.md)
 
 ## Development Commands
 

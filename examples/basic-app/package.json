@@ -7,6 +7,7 @@
     "@veyro/core": "workspace:*",
     "@veyro/http": "workspace:*",
     "@veyro/router": "workspace:*",
-    "@veyro/runtime": "workspace:*"
+    "@veyro/runtime": "workspace:*",
+    "@veyro/store": "workspace:*"
   }
 }
