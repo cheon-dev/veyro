@@ -1,4 +1,11 @@
 
+import {
+  getCurrentRoot,
+  getHook,
+  withHookComponent,
+  withHookRoot
+} from "./hook-context.js";
+
 export const Fragment = Symbol("VEYRO.Fragment");
 
 export function createElement(type, props, ...children) {
@@ -14,26 +21,9 @@ export function createElement(type, props, ...children) {
   };
 }
 
-let activeComponent = null;
-let hookIndex = 0;
-let currentRoot = null;
-
-function getHook() {
-  if (!activeComponent) {
-    throw new Error("Hooks must be called inside a component.");
-  }
-
-  const index = hookIndex++;
-
-  return {
-    component: activeComponent,
-    index
-  };
-}
-
 export function useState(initialValue) {
   const { component, index } = getHook();
-  const root = currentRoot;
+  const root = getCurrentRoot();
 
   if (!(index in component.hooks)) {
     component.hooks[index] = {
@@ -61,7 +51,7 @@ export function useState(initialValue) {
 
 export function useEffect(effect, deps) {
   const { component, index } = getHook();
-  const root = currentRoot;
+  const root = getCurrentRoot();
   const previous = component.hooks[index];
 
   const changed =
@@ -651,20 +641,10 @@ function reconcileNode(parent, oldInstance, rawNode, root, path, anchor) {
     instance.component = component;
     root.used.add(path);
 
-    const previousComponent = activeComponent;
-    const previousIndex = hookIndex;
-
-    activeComponent = component;
-    hookIndex = 0;
-
-    let output;
-
-    try {
-      output = node.type(node.props || {});
-    } finally {
-      activeComponent = previousComponent;
-      hookIndex = previousIndex;
-    }
+    const output = withHookComponent(
+      component,
+      () => node.type(node.props || {})
+    );
 
     instance.child = reconcileNode(
       parent,
@@ -763,13 +743,10 @@ export function createRoot(container) {
   function render() {
     if (!mounted || tree === undefined) return;
 
-    const previousRoot = currentRoot;
-    currentRoot = root;
+    withHookRoot(root, () => {
+      root.effects = new Map();
+      root.used = new Set();
 
-    root.effects = new Map();
-    root.used = new Set();
-
-    try {
       instance = reconcileNode(
         container,
         instance,
@@ -787,9 +764,7 @@ export function createRoot(container) {
       }
 
       flushEffects(instance, root);
-    } finally {
-      currentRoot = previousRoot;
-    }
+    });
   }
 
   return {

@@ -18,6 +18,7 @@ The project is currently under active development.
 - TypeScript and JSX type declarations
 - Basic client-side routing with `@veyro/router`
 - HTTP client for backend API integration through `@veyro/http`
+- Server-side rendering (Milestone 0.4.0) with `renderToString()`
 - Development server and production build through the VEYRO CLI
 
 ## Project Structure
@@ -40,6 +41,7 @@ veyro/
 │   ├── jsx-typescript.md
 │   ├── router.md
 │   ├── runtime-api.md
+│   ├── ssr.md
 │   └── state-management.md
 ├── tests/
 ├── package.json
@@ -76,6 +78,21 @@ pnpm build
 
 **Note:** The current root development and build scripts target the included `examples/basic-app` project.
 
+## Server-Side Rendering
+
+Render VEYRO elements to HTML with the `@veyro/runtime/server` entry point:
+
+```js
+import { jsx as h } from "@veyro/runtime/jsx-runtime";
+import { renderToString } from "@veyro/runtime/server";
+
+const html = renderToString(
+  h("h1", { children: "Hello from VEYRO" })
+);
+```
+
+Hydration is not yet supported. See the [Server-Side Rendering Guide](docs/ssr.md) for supported elements, hooks, and limitations.
+
 ## Documentation
 
 - [Getting Started](docs/getting-started.md)
@@ -84,6 +101,7 @@ pnpm build
 - [Client-Side Routing Guide](docs/router.md)
 - [HTTP Client Guide](docs/http-client.md)
 - [State Management Guide](docs/state-management.md)
+- [Server-Side Rendering Guide](docs/ssr.md)
 
 ## Development Commands
 

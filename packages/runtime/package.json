@@ -19,6 +19,11 @@
       "types": "./types/jsx-runtime.d.ts",
       "import": "./src/jsx-runtime.js",
       "default": "./src/jsx-runtime.js"
+    },
+    "./server": {
+      "types": "./types/server.d.ts",
+      "import": "./src/server.js",
+      "default": "./src/server.js"
     }
   },
   "files": [
